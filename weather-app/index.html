@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple Weather App</title>
+
+  <style>
+    :root{
+      --bg: #e0f7fa;
+      --card: #ffffff;
+      --accent: #60a5fa;
+      --muted: #9aa7bf;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071028 0%, #0b1220 100%);color:#e6eef8}
+    .container{max-width:720px;margin:40px auto;padding:20px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+    header h1{font-size:20px;margin:0}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:18px;box-shadow:0 6px 18px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.03)}
+    .controls{display:flex;gap:8px;margin-bottom:12px}
+    input[type="search"]{flex:1;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:#081226;color:inherit;font-size:15px;outline:none}
+    button{padding:10px 12px;border-radius:8px;border:none;background:var(--accent);color:#03203a;font-weight:600;cursor:pointer}
+    button.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);font-weight:600}
+    .result{display:flex;gap:18px;align-items:center;margin-top:8px}
+    .icon{width:120px;height:120px;display:flex;align-items:center;justify-content:center;background:linear-gradient(120deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px}
+    .meta{flex:1}
+    .city{font-size:20px;font-weight:700}
+    .temp{font-size:44px;font-weight:800;margin:6px 0}
+    .desc{font-size:14px;color:var(--muted)}
+    .details{display:flex;gap:12px;margin-top:12px;color:var(--muted);font-size:13px}
+    .small{padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.01);border:1px solid rgba(255,255,255,0.02)}
+    .attribution{font-size:12px;color:var(--muted);margin-top:10px}
+    .loading{opacity:.8;color:var(--muted)}
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+    @media (max-width:520px){
+      .result{flex-direction:column;align-items:flex-start}
+      .icon{width:100%;height:90px}
+      .temp{font-size:36px}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Weather App</h1>
+      <div style="font-size:13px;color:var(--muted)">Simple • OpenWeatherMap</div>
+    </header>
+
+    <div class="card" id="app">
+      <div class="controls">
+        <input id="cityInput" type="search" placeholder="Enter city (e.g. Mumbai, London)" />
+        <button id="searchBtn">Search</button>
+        <button id="locBtn" class="secondary" title="Use your location">Use my location</button>
+      </div>
+
+      <div id="status" class="loading" style="display:none">Loading…</div>
+
+      <div id="weather" style="display:none">
+        <div class="result">
+          <div class="icon" id="weatherIcon">
+            <!-- icon img -->
+          </div>
+          <div class="meta">
+            <div class="city" id="cityName">City, Country</div>
+            <div class="temp" id="temperature">0°C</div>
+            <div class="desc" id="description">Clear sky</div>
+
+            <div class="details" id="detailsRow">
+              <div class="small">Feels: <span id="feels">0°C</span></div>
+              <div class="small">Humidity: <span id="humidity">0%</span></div>
+              <div class="small">Wind: <span id="wind">0 m/s</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="attribution">
+          Data from OpenWeatherMap • <span id="timeInfo"></span>
+        </div>
+      </div>
+
+      <div id="error" style="display:none;color:#ffb4b4;margin-top:12px"></div>
+    </div>
+
+    <footer>
+      Paste this file into <strong>index.html</strong> → open in browser (or VS Code Live Server).
+    </footer>
+  </div>
+
+  <script>
+    // ---------- CONFIG ----------
+    // Replace with your OpenWeatherMap API key:
+    const API_KEY = "b63bc9f867f29e6ef151346ce7496922";
+    // ----------------------------
+
+    // DOM
+    const cityInput = document.getElementById('cityInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const locBtn = document.getElementById('locBtn');
+    const statusEl = document.getElementById('status');
+    const weatherEl = document.getElementById('weather');
+    const errorEl = document.getElementById('error');
+
+    const cityNameEl = document.getElementById('cityName');
+    const temperatureEl = document.getElementById('temperature');
+    const descriptionEl = document.getElementById('description');
+    const feelsEl = document.getElementById('feels');
+    const humidityEl = document.getElementById('humidity');
+    const windEl = document.getElementById('wind');
+    const weatherIconEl = document.getElementById('weatherIcon');
+    const timeInfoEl = document.getElementById('timeInfo');
+
+    // helper: show status / hide
+    function showStatus(text){
+      statusEl.style.display = 'block';
+      statusEl.textContent = text;
+      errorEl.style.display = 'none';
+    }
+    function hideStatus(){
+      statusEl.style.display = 'none';
+    }
+    function showError(text){
+      errorEl.style.display = 'block';
+      errorEl.textContent = text;
+      weatherEl.style.display = 'none';
+      hideStatus();
+    }
+
+    // Build API URL by city or coords
+    function buildUrlByCity(city){
+      const q = encodeURIComponent(city);
+      return `https://api.openweathermap.org/data/2.5/weather?q=${q}&units=metric&appid=${API_KEY}`;
+    }
+    function buildUrlByCoords(lat, lon){
+      return `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&appid=${API_KEY}`;
+    }
+
+    // display function
+    function displayWeather(data){
+      if(!data) return;
+      const name = `${data.name}${data.sys && data.sys.country ? ', ' + data.sys.country : ''}`;
+      const temp = Math.round(data.main.temp);
+      const feels = Math.round(data.main.feels_like);
+      const desc = data.weather && data.weather[0] ? data.weather[0].description : '';
+      const icon = data.weather && data.weather[0] ? data.weather[0].icon : '';
+      const humidity = data.main.humidity;
+      const wind = data.wind.speed;
+
+      cityNameEl.textContent = name;
+      temperatureEl.textContent = `${temp}°C`;
+      feelsEl.textContent = `${feels}°C`;
+      descriptionEl.textContent = desc.charAt(0).toUpperCase() + desc.slice(1);
+      humidityEl.textContent = `${humidity}%`;
+      windEl.textContent = `${wind} m/s`;
+
+      // icon
+      if(icon){
+        const img = document.createElement('img');
+        img.alt = desc;
+        img.width = 96;
+        img.height = 96;
+        img.src = `https://openweathermap.org/img/wn/${icon}@2x.png`;
+        weatherIconEl.innerHTML = '';
+        weatherIconEl.appendChild(img);
+      } else {
+        weatherIconEl.innerHTML = '';
+      }
+
+      // time info (local time of the city using timezone offset)
+      if(typeof data.dt === 'number' && typeof data.timezone === 'number'){
+        const utc = data.dt * 1000;
+        const local = new Date(utc + (data.timezone * 1000));
+        timeInfoEl.textContent = `Local time: ${local.toLocaleString()}`;
+      } else {
+        timeInfoEl.textContent = '';
+      }
+
+      weatherEl.style.display = 'block';
+      hideStatus();
+      errorEl.style.display = 'none';
+    }
+
+    // fetch wrapper
+    async function fetchWeather(url){
+      try {
+        showStatus('Fetching weather…');
+        const res = await fetch(url);
+        if(!res.ok){
+          // parse error message if available
+          const errData = await res.json().catch(()=>null);
+          const msg = errData && errData.message ? `${res.status} — ${errData.message}` : `HTTP ${res.status}`;
+          throw new Error(msg);
+        }
+        const data = await res.json();
+        displayWeather(data);
+      } catch(err){
+        showError('Error: ' + (err.message || 'Unable to fetch weather'));
+      }
+    }
+
+    // event listeners
+    searchBtn.addEventListener('click', ()=>{
+      const city = cityInput.value.trim();
+      if(!city){ showError('Please type a city name.'); return; }
+      if(API_KEY === "YOUR_API_KEY_HERE"){ showError('Replace API_KEY with your OpenWeatherMap API key.'); return; }
+      fetchWeather(buildUrlByCity(city));
+    });
+
+    cityInput.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter'){ searchBtn.click(); }
+    });
+
+    locBtn.addEventListener('click', ()=>{
+      if(!navigator.geolocation){
+        showError('Geolocation not supported by your browser.');
+        return;
+      }
+      if(API_KEY === "YOUR_API_KEY_HERE"){ showError('Replace API_KEY with your OpenWeatherMap API key.'); return; }
+      showStatus('Getting your location…');
+      navigator.geolocation.getCurrentPosition(position=>{
+        const {latitude, longitude} = position.coords;
+        fetchWeather(buildUrlByCoords(latitude, longitude));
+      }, err=>{
+        showError('Location denied or unavailable.');
+      }, {timeout:10000});
+    });
+
+    // optional: quick demo content (uncomment to auto-run on load)
+    // window.addEventListener('load', ()=> {
+    //   cityInput.value = 'Mumbai';
+    //   searchBtn.click();
+    // });
+
+  </script>
+</body>
+</html>

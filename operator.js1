@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+    <head>  
+ <title>operator.js1</title>
+    </head>
+    <body>
+    <script>   
+    let l=12;
+    let t=6;
+    console.log("add:",l+t);
+    document.write(l+t);
+    console.log("subtract:",l-t);
+    console.log("multiply:",l*t);
+    console.log("divide:",l/t);
+    let d=20;
+    d +=5;
+    d -=3;
+    d *=2;
+    d /=4;
+    d %=3;
+    d **=5;
+    console.log("updated d:",d);
+    console.log(5=='5');
+    console.log(5==='5');
+    
+    </script>
+    </body>
+    </html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</html>
